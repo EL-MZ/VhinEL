@@ -23,30 +23,6 @@ VHINEL is a fork of [RhinE](https://github.com/ericzhang12111-cell/RhinE) with a
 
 The fork also includes the editable Blender scene, rendered jackets and turntable layers, export and verification scripts, and an [interaction preview](authoring/vinyl/proofs/interaction.mp4).
 
-## Play a record
-
-### 1. Browse and select an LP
-
-Open **Archive → Array** and flip through the crate with the mouse wheel or the up and down arrows. Select a jacket, then click it again or press `Enter` to inspect it. You can also inspect a jacket from **Room**.
-
-### 2. Pull the record by its rim
-
-Grab the exposed rim and drag the record out of the sleeve.
-
-![Record rim peeking out of the album sleeve beside the empty turntable](screenshots/1.png)
-
-### 3. Drop the record onto the platter
-
-Drag the record over the platter and release it.
-
-![Record pulled clear of the sleeve, with the prompt to drop it onto the platter](screenshots/2.png)
-
-### 4. Listen as the stylus lands
-
-Dropping the record opens **Now Spinning** with the needle raised. Click the tonearm or **Play** to start. Lift the needle to pause, then drop it to resume from the same position.
-
-![Record seated on the platter with the tonearm lowered and the sleeve alongside](screenshots/3.png)
-
 ## Immersion
 
 Open **Immersion** from the header or **Now Spinning** from the transport. Both open the same listening room.
