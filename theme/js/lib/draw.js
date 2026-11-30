@@ -33,7 +33,26 @@ function Hits() {
     return {
         clear() { list = []; },
         add(id, x, y, w, h, data) { list.push({ id, x, y, w, h, data }); },
-        at(x, y) { for (let i = list.length - 1; i >= 0; i--) { const a = list[i]; if (x >= a.x && x < a.x + a.w && y >= a.y && y < a.y + a.h) return a; } return null; },
+        polygon(id, points, data) {
+            const xs=points.map(p=>p[0]), ys=points.map(p=>p[1]), x=Math.min(...xs), y=Math.min(...ys);
+            list.push({id,x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y,data,contains:(px,py)=>inQuad(px,py,points)});
+        },
+        segment(id, start, end, radius) {
+            const [sx, sy] = start, dx = end[0]-sx, dy = end[1]-sy;
+            const length2 = dx*dx + dy*dy;
+            list.push({ id, x: Math.min(sx,end[0])-radius, y: Math.min(sy,end[1])-radius,
+                w: Math.abs(dx)+2*radius, h: Math.abs(dy)+2*radius, contains(x,y) {
+                    const t = length2 ? clamp(((x-sx)*dx+(y-sy)*dy)/length2, 0, 1) : 0;
+                    return Math.hypot(x-sx-t*dx, y-sy-t*dy) <= radius;
+                } });
+        },
+        at(x, y) {
+            for (let i = list.length - 1; i >= 0; i--) {
+                const a = list[i];
+                if (x >= a.x && x < a.x+a.w && y >= a.y && y < a.y+a.h && (!a.contains || a.contains(x,y))) return a;
+            }
+            return null;
+        },
         get(id) { return list.find(a => a.id === id) || null; },
         size() { return list.length; },
         // the areas added since `from` cut to y0 … y1 (a part that scrolls: what is out of sight cannot be hit)

@@ -1,6 +1,6 @@
 # Installing RhinE — An Audio Archive
 
-[中文安装指南](安装指南.md) · Everything else (features, controls, how it works): [GUIDE.md](GUIDE.md)
+[Features and controls](GUIDE.md) · [VHINEL update instructions](README.md#install-vhinel)
 
 Video guides: [YouTube playlist](https://www.youtube.com/playlist?list=PLYhA3n8CTLnA)
 

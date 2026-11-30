@@ -1,7 +1,6 @@
 # RhinE — Guide
 
-*Everything about the theme apart from installing it.* Installation: **[INSTALL.md](INSTALL.md)** ·
-中文版：[其他信息.md](其他信息.md) · What changed: [CHANGELOG.md](CHANGELOG.md) · Back to the [README](README.md)
+*Everything about the theme apart from installing it.* [Installation](INSTALL.md) · [Changelog](CHANGELOG.md) · [README](README.md)
 
 ## What it is
 
@@ -168,15 +167,19 @@ setting*: Windows' own light / dark setting then decides, and the theme follows 
 
 ## How the views work
 
-**Vinyl Archive.** Choose **Array** or **Room**, select a jacket, then click it again or press Enter to inspect it. Drag the exposed record rim out of the sleeve and place the record over the platter. Playback starts when the stylus lands. A partial pull or missed drop returns the record to the sleeve. Escape returns to browsing. The playing album supplies the round label artwork, with the orange VHINEL print as the fallback.
+**Vinyl Archive.** Choose **Array** or **Room**, select a jacket, then click it again or press Enter to inspect it. Drag the jacket sideways or click it to turn it over and see the back artwork or printed track list. Turn it front-side up to pull the record by its exposed rim and drop it on the platter. The drop cues the record. Click the tonearm or Play to lower the stylus and start playback. A partial pull or missed drop returns the record to the sleeve. Escape returns to browsing. The playing album supplies the round label artwork, with the orange VHINEL print as the fallback.
+
+Use **Hide Details** at the top right of Archive to give the shelves or grid more space. **Show Details** restores the panel at its previous width.
+
+Starting an album from Archive fills an empty playback queue with the tracks after the one you start on. Switching albums replaces the automatically queued tracks and keeps any tracks you added yourself in order. Use **Empty Queue** in the Queue panel to clear all upcoming tracks.
 
 In **Array**, the wheel or arrow keys flip through a bin. Each jacket pivots at its lower edge and lands on the stack toward you. Reverse direction to return it to the rear stack. You can also click an exposed cover or edge to select it.
 
-The backs use original scans when available. Generated backs use colors sampled from the front cover and show up to 12 tracks in two columns, with an omitted-track count for longer albums.
+The backs use original scans when available. Generated backs use a color sampled from the front cover and show up to 12 tracks in a small, centered list, with a count for any additional tracks.
 
-**Now Spinning.** During playback, use the transport button beside Queue. The playing sleeve lies face up behind the turntable. Right-click the scene to choose **Wood surface** or **Plain surface**. Scroll or press `+` and `−` to zoom. Click **Fullscreen**, double-click the deck, or press `F11` to fill the monitor. The fullscreen button hides after a moment and reappears on mouse movement. Press `Esc` once to leave fullscreen and again to return to the previous view. Space pauses or resumes playback.
+**Immersion.** Click the header button to enter the room while stopped or playing. Click a rear crate and use the wheel or the up and down arrow keys to flip sleeves as in Array. Click a sleeve to lift it, drag it sideways to rotate it, or click it again to bring it to the deck. Pull the record by its exposed rim and drop it onto the platter. A missed drop returns the record to the sleeve. Click the tonearm or press Space to start, pause or resume. Click the visible turntable or the **Turntable** button to return from browsing. Use the left and right arrow keys or the shelf menu to switch crates. When you leave a crate, its sleeves return to their upright positions.
 
-Array and Room can also open Now Spinning automatically after 30 seconds of inactivity. Mouse movement dismisses this idle view. The Archive context menu lets you toggle automatic entry and the wood surface separately.
+The sleeve rests beside the deck. Click it during playback to inspect it, drag it sideways to rotate it, and click it again to put it down. The **Queue** tab opens the drawer at the lower right, below Album Details. Drag a track by its grip to reorder it, click its cross to remove it, or double-click its title to play it. **Album Details** opens in the upper-right corner, where **+** adds a track to the queue. **Cam** switches between Front and Inclined views. The deck displays show track time and audio format. Drag the seek bar on the track display to seek, or drag the deck fader to set volume. The **Finishes** menu remembers separate floor, rack, and wall materials. Press F11 or click **Fullscreen** to expand the room. Esc closes the queue before leaving the current view. The transport's **Now Spinning** button opens the same room. The Archive context menu controls the 30-second idle view, which dismisses on mouse movement.
 
 **Playlists view.** The manager lists every playlist with a rail line as long as the log of its track count; the
 active one is inverted, the playing one has an orange tab. The track rail beside the list shows one line per track

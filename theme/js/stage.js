@@ -19,6 +19,8 @@ include(fb.ProfilePath + "themes\\audio-archive\\js\\artist.js");
 include(fb.ProfilePath + "themes\\audio-archive\\js\\grid.js");
 include(fb.ProfilePath + "themes\\audio-archive\\js\\room.js");
 include(fb.ProfilePath + "themes\\audio-archive\\js\\vinyl.js");
+include(fb.ProfilePath + "themes\\audio-archive\\js\\spinning.js");
+include(fb.ProfilePath + "themes\\audio-archive\\js\\immersion.js");
 include(fb.ProfilePath + "themes\\audio-archive\\js\\customcase.js");
 include(fb.ProfilePath + "themes\\audio-archive\\js\\style.js");
 include(fb.ProfilePath + "themes\\audio-archive\\js\\signal.js");
@@ -190,13 +192,26 @@ function npChanged(same, h, what) {
 
 // the archive's file panel marks the playing track
 const playingChanged = () => { AR.tracks.key = ""; AR.listVer++; AR.dirtyInfo = true; AF.dirty = true; inspectFollow(); if (STATE.view === "archive") window.Repaint(); };
-function on_playback_new_track() { VPLAYER.trackAt=performance.now(); vinylAlbumTiming(); loadTrack(); playingChanged(); onlineTrack(); signalNewTrack(); if (STATE.view === "online") window.Repaint(); }
+function on_playback_new_track() { spinTrackChanged(); VPLAYER.trackAt=performance.now(); vinylAlbumTiming(); loadTrack(); playingChanged(); onlineTrack(); signalNewTrack(); if (STATE.view === "online") window.Repaint(); }
 function on_playback_starting() { clock.wake(); }
-function on_playback_pause(paused) { vinylSpin(); signalPaused(paused); dirty.card = true; clock.wake(); window.Repaint(); }
-function on_playback_stop(reason) { if (reason !== 2) { vinylWakeScreen(); vinylReset(); VPLAYER.spinAt=null; loadTrack(); playingChanged(); } }
-function on_volume_change() { VPLAYER.idle=Date.now(); if (STATE.mini) window.Repaint(); }   // (the mini player's fader)
-function on_playback_seek() { VPLAYER.idle=Date.now(); lyrIdx = -2; clock.wake(); }
-function on_playback_queue_changed() { if (T.handle) { T.next = nextTitle(); dirty.left = dirty.card = true; window.Repaint(); } }
+function on_playback_pause(paused) { if (!paused) spinTrackChanged(); vinylSpin(); signalPaused(paused); dirty.card = true; clock.wake(); window.Repaint(); }
+function on_playback_stop(reason) {
+    if (reason===2) return;
+    if (!VPLAYER.manual || !VPLAYER.screen) vinylWakeScreen();
+    spinCancelLower(); vinylReset(); VPLAYER.spinAt=null;
+    if (SPIN.press?.id==="spin-seek") spinCancelPress();
+    loadTrack(); playingChanged();
+}
+function on_volume_change() { VPLAYER.idle=Date.now(); if (STATE.mini || VPLAYER.screen) window.Repaint(); }
+function on_playback_seek() {
+    VPLAYER.idle=Date.now(); lyrIdx = -2; clock.wake();
+    if (VPLAYER.screen) window.Repaint();
+}
+function on_playback_queue_changed() {
+    syncAutomaticAlbumQueue();
+    if (VPLAYER.screen) { spinRefreshQueue(); window.Repaint(); }
+    if (T.handle) { T.next = nextTitle(); dirty.left = dirty.card = true; window.Repaint(); }
+}
 function on_playlist_items_reordered(i) { plDirty(i); }
 function on_item_focus_change() { if (!fb.IsPlaying) loadTrack(); }
 // a track changed (tags, a rating): the card and the album file read it again, and the RATING group or sort follows
@@ -233,14 +248,17 @@ const clock = Clock((dt, now) => {
     }
     if (STATE.view === "archive") {
         if (VPLAYER.screen) {
-            const moving=stepSpring(VPLAYER.zoom,dt);
-            const animating=moving || !fb.IsPaused || now-Math.max(VPLAYER.entered,VPLAYER.trackAt)<5050 ||
-                (VPLAYER.fullscreen && now-VPLAYER.controlsAt<2450);
-            if (!animating || now-VPLAYER.lastPaint>=32) { window.Repaint(); VPLAYER.lastPaint=now; }
+            const zooming=stepSpring(VPLAYER.zoom,dt), moving=immersionUpdate(dt);
+            const drawer=SPIN.press?.id!=="spin-tab" && stepSpring(SPIN.drawer,dt);
+            const animating=zooming || moving || drawer || SPIN.lowerTimer || (!SPIN.cue && fb.IsPlaying && !fb.IsPaused) ||
+                now-VPLAYER.entered<500;
+            // The default Windows timer can tick slightly faster than 16 ms.
+            const paintInterval=zooming || immersionCameraMoving() ? 14 : 32;
+            if (!animating || now-VPLAYER.lastPaint>=paintInterval) { window.Repaint(); VPLAYER.lastPaint=now; }
             return animating;
         }
         let more = archiveUpdate(dt);
-        const vinylMoving = vinylUpdate();
+        const vinylMoving = vinylUpdate(dt);
         if (AR.layout === "grid") more = gridUpdate(dt) || more;
         else if (AR.layout === "room") more = roomUpdate(dt) || more;
         const settling = !!archiveQueueSettle;
@@ -291,8 +309,8 @@ onMessage("state", () => {
     if (shown) VPLAYER.idle=Date.now();
     if (!on || STATE.mini) {
         vinylReset(); vinylTurnFrames.clear(); vinylBitmaps.clear();
-        VPLAYER.label=VPLAYER.labelSource=null;
-        VPLAYER.screen=false; VPLAYER.fullscreen=false; VPLAYER.previousView=null; vinylWood=undefined;
+        vinylLabels.clear();
+        spinLeave(); SPIN.cue=null; VPLAYER.screen=false; VPLAYER.fullscreen=false; VPLAYER.previousView=null; vinylWood=undefined;
     }
     if (on !== ARCHIVE_ON) { ARCHIVE_ON = on; if (on) requestVisibleThumbs(); else archiveHidden(); }
     // GROUP › ONLINE: the NetEase lists asked for again when the Archive is shown, and while it stays shown once it is
@@ -362,14 +380,17 @@ function on_paint(gr) {
     drawGrain(gr, 0, 0, W, H);
     drawSideEdges(gr);
     if (STATE.view === "archive" && AR.layout !== "grid" && !AF.open && AR.insp === 0) drawArchiveNote(gr);
-    if (STATE.view === "archive") drawQueueSwipe(gr, archiveQueueSwipe || archiveQueueSettle, W, H);
+    if (STATE.view === "archive") {
+        drawQueueSwipe(gr, archiveQueueSwipe || archiveQueueSettle, W, H);
+        drawArchiveInfoToggle(gr);
+    }
 }
 
 // The side columns' edges (lib/bus.js): Lyrics' left column and card, the Archive's album file. While one is dragged
 // a line shows where it will go; the columns (bitmaps) are laid out again once, when the button goes up.
 function stageEdges() {
     if (STATE.view === "lyrics") return [{ key: "left", x: lyricsSides().left, dir: 1 }, { key: "card", x: cardX() - dp(12), dir: -1 }];
-    if (STATE.view === "archive" && !AR.inspOn) return [{ key: "file", x: infoX() - dp(22), dir: -1 }];
+    if (STATE.view === "archive" && !AR.inspOn && !archiveInfoHidden) return [{ key: "file", x: infoX() - dp(22), dir: -1 }];
     return [];
 }
 // where an edge would be with the column at w dp
@@ -775,6 +796,7 @@ function settleArchiveQueueSwipe(swipe, added) {
 function on_mouse_lbtn_down(x, y, mask) {
     if (VPLAYER.screen) {
         if (!VPLAYER.manual) { vinylWakeScreen(); VPLAYER.dismissUp=true; }
+        else spinDown(x,y);
         return;
     }
     VPLAYER.idle=Date.now();
@@ -804,10 +826,10 @@ function on_mouse_move(x, y, mask) {
     VPLAYER.idle=Date.now();
     if (VPLAYER.screen) {
         if (!VPLAYER.manual) vinylWakeScreen();
-        else if (VPLAYER.fullscreen) { VPLAYER.controlsAt=performance.now(); clock.wake(); window.Repaint(); }
+        else { spinMove(x,y,mask); if (VPLAYER.fullscreen) { VPLAYER.controlsAt=performance.now(); clock.wake(); window.Repaint(); } }
         return;
     }
-    if (VPLAYER.grip) { if (mask & 1) vinylMove(x,y); else vinylRelease(true); return; }
+    if (VPLAYER.grip || VPLAYER.turn) { if (mask & 1) vinylMove(x,y); else vinylRelease(true); return; }
     if (STATE.mini) { miniMouseMove(x, mask, hits.at(x, y), y); return; }
     // (a drag whose button went up outside the panel ends at the next move)
     if (GRID.drag) { if (mask & 0x0001) gridBarMove(y); else gridBarUp(); return; }
@@ -826,8 +848,9 @@ function on_mouse_move(x, y, mask) {
     const a = hits.at(x, y), onCase = STATE.view === "archive" && archiveMouseMove(x, y, a);
     if (STATE.view === "style") styleMouseMove(a);
     if (STATE.view === "online") onlineMouseMove(a, x);
-    window.SetCursor(a || onCase ? 32649 : 32512);
+    window.SetCursor(a || onCase || vinylTarget(x,y) ? 32649 : 32512);
     if ((a && a.id) !== (hover && hover.id) && (STATE.view === "lyrics" || STATE.view === "signal")) window.Repaint();
+    if ((a?.id === "ar-info-toggle") !== (hover?.id === "ar-info-toggle")) window.Repaint();
     hover = a;
     // the card's RATING row: the rating its marks would give, previewed
     const n = a && a.id === "rate" ? ratingAt(x, a.x + a.data.pad, a.data.size) : 0;
@@ -836,7 +859,10 @@ function on_mouse_move(x, y, mask) {
     if (fh !== NP_FAV.hover) { NP_FAV.hover = fh; dirty.card = true; window.Repaint(); }
 }
 function on_mouse_leave() {
-    if (VPLAYER.grip) vinylRelease(true);
+    if (VPLAYER.screen) immersionDrag(0,0,true,true);
+    if (SPIN.hover) { SPIN.hover=null; window.Repaint(); }
+    spinCancelPress(); SPIN.pointer=null;
+    if (VPLAYER.grip || VPLAYER.turn) { VPLAYER.dismissUp=true; vinylRelease(true); }
     if (archiveQueueSwipe) {
         const swipe = archiveQueueSwipe;
         archiveQueueSwipe = null;
@@ -846,16 +872,23 @@ function on_mouse_leave() {
     if (STATE.view === "archive") archiveMouseLeave();
     if (STATE.view === "style") styleMouseMove(null);
     if (EDGE_HOT && !SIDE_DRAG) { EDGE_HOT = null; window.Repaint(); }
-    if (hover) { hover = null; if (STATE.view === "lyrics" || STATE.view === "signal") window.Repaint(); }
+    if (hover) {
+        const onToggle = hover.id === "ar-info-toggle";
+        hover = null;
+        if (onToggle || STATE.view === "lyrics" || STATE.view === "signal") window.Repaint();
+    }
 }
 function on_mouse_lbtn_dblclk(x, y) {
     if (VPLAYER.screen) {
         const hit=hits.at(x,y);
         if (!VPLAYER.manual) vinylWakeScreen();
-        else if (hit && hit.id==="spinning-deck") vinylFullscreen(!VPLAYER.fullscreen);
+        else if (hit?.id==="spin-row") spinPlayRow(hit.data);
+        else if (hit?.id==="spinning-deck" && !IMMERSION.camera.to && IMMERSION.camera.x<.02 && !SPIN.press) vinylFullscreen(!VPLAYER.fullscreen);
+        else if (hit?.id==="imm-inspected" || hit?.id==="imm-sleeve") { spinDown(x,y); return; }
+        spinCancelPress();
         VPLAYER.dismissUp=true; return;
     }
-    if (VPLAYER.grip) return;
+    if (VPLAYER.grip || VPLAYER.turn || vinylTarget(x,y)) return;
     // the mini player: a double-click off its keys goes back to the full window
     if (STATE.mini) { if (!hits.at(x, y)) send("mini", false); return; }
     // an edge: its column back to the width it came with
@@ -869,11 +902,11 @@ function on_mouse_lbtn_dblclk(x, y) {
     else if (STATE.view === "archive" && AR.layout === "grid" && !hits.at(x, y)) gridDblClick(x, y);
 }
 function on_mouse_wheel_h(step) {
-    if (VPLAYER.screen && VPLAYER.manual) return;
+    if (VPLAYER.screen && VPLAYER.manual) { if (IMMERSION.camera.to && step) immersionShelf(step>0 ? -1 : 1); return; }
     if (!vinylWakeScreen() && STATE.view === "archive") archiveWheelH(step);
 }
 function on_mouse_wheel(step) {
-    if (VPLAYER.screen && VPLAYER.manual) { vinylZoom(step); return; }
+    if (VPLAYER.screen && VPLAYER.manual) { if (!spinWheel(step) && !immersionWheel(step)) vinylZoom(step); return; }
     if (vinylWakeScreen()) return;
     if (STATE.mini) { miniWheel(step); return; }   // the mini player: the volume
     if (STATE.view === "archive") { archiveWheel(step); return; }
@@ -900,10 +933,12 @@ function on_mouse_lbtn_up(x, y) {
     if (VPLAYER.dismissUp) { VPLAYER.dismissUp=false; return; }
     if (VPLAYER.screen) {
         const hit=hits.at(x,y);
-        if (VPLAYER.manual && hit && hit.id==="spinning-fullscreen") vinylFullscreen(!VPLAYER.fullscreen);
+        if (immersionDrag(x,y,true)) return;
+        if (SPIN.press?.id==="spin-tab" && SPIN.press.pulled) spinMove(x,y,1);
+        if (VPLAYER.manual) spinUp(hit,x,y);
         return;
     }
-    if (VPLAYER.grip) { vinylMove(x,y); vinylRelease(false); return; }
+    if (VPLAYER.grip || VPLAYER.turn) { vinylMove(x,y); vinylRelease(false); return; }
     if (STATE.mini) { miniClick(x, hits.at(x, y)); return; }
     if (SIDE_DRAG) { sideEnd(x); return; }
     if (GRID.drag) { gridBarUp(); return; }
@@ -954,15 +989,28 @@ function on_download_file_done(path, success) { if (lyricsDownloaded(path, succe
 function on_locations_added(task, handles) { libLocationsAdded(task, handles); }   // CUE sheets read for the archive (lib/library.js)
 function on_key_down(vk) {
     if (VPLAYER.screen && VPLAYER.manual) {
-        if (vk===0x1B) { if (VPLAYER.fullscreen) vinylFullscreen(false); else vinylWakeScreen(); }
+        if (vk===0x1B) {
+            if (SPIN.press?.id==="spin-seek") spinCancelPress();
+            else if (SPIN.drawer.to || SPIN.press?.id==="spin-tab") { spinCancelPress(); spinQueueOpen(false); }
+            else if (!immersionEscape()) {
+                if (VPLAYER.fullscreen) vinylFullscreen(false);
+                else vinylWakeScreen();
+            }
+        }
         else if (vk===0x7A) vinylFullscreen(!VPLAYER.fullscreen);
-        else if (vk===0x20) fb.PlayOrPause();
+        else if (vk===0x20) spinToggle();
+        else if (IMMERSION.camera.to && (vk===0x26 || vk===0x28)) immersionSelect(vk===0x26 ? -1 : 1);
+        else if (IMMERSION.camera.to && (vk===0x25 || vk===0x27)) immersionShelf(vk===0x27 ? -1 : 1);
+        else if (IMMERSION.camera.to && (vk===0x21 || vk===0x22))
+            immersionSelect(vk===0x21 ? -10 : 10);
+        else if (IMMERSION.camera.to && (vk===0x24 || vk===0x23))
+            immersionSelect(vk===0x24 ? -1e6 : 1e6);
         else if (vk===0xBB || vk===0x6B) vinylZoom(1);
         else if (vk===0xBD || vk===0x6D) vinylZoom(-1);
         return;
     }
     if (vinylWakeScreen()) return;
-    if (VPLAYER.grip && vk===0x1B) { vinylRelease(true); return; }
+    if ((VPLAYER.grip || VPLAYER.turn) && vk===0x1B) { VPLAYER.dismissUp=true; vinylRelease(true); return; }
     if (STATE.mini) { if (vk === 0x20) fb.PlayOrPause(); else if (vk === 0x1B) send("mini", false); else globalKey(vk); return; }   // Space, Esc
     if (styleKey(vk)) return;   // the text size being typed (style.js)
     if (searchKey(vk)) return;

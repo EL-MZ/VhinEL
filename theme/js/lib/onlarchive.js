@@ -425,13 +425,13 @@ function onlaThumbDone(key, ok) {
 //   not played (OPEN IN PLAYLIST); tell(what): "wait" (the bridge being started), then "ok", "none" (nothing here this
 //   account can play), "absent" (no bridge installed) or "bridge" (it did not start)
 const ONLA_PLAY = { gen: 0 };
-function onlaPlay(songs, want, pl, noplay, tell) {
+function onlaPlay(songs, want, pl, noplay, tell, queueAlbum) {
     const gen = ++ONLA_PLAY.gen, t0 = Date.now();
     const go = () => {
         let at = Math.max(0, songs.indexOf(want));
         for (let i = at; i < songs.length; i++) if (onlPlayable(songs[i])) { at = i; break; }
         // (none from there on: onlinePlay starts at the first that can be played)
-        if (!onlinePlay("Archive", songs, at, null, { recent: false, noplay })) { tell("none"); return; }
+        if (!onlinePlay("Archive", songs, at, null, { recent: false, noplay, archive: true, queueAlbum })) { tell("none"); return; }
         ONLA.playPl = String(pl || "");
         tell("ok");
     };

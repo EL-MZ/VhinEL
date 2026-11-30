@@ -1,12 +1,12 @@
 ﻿"use strict";
 // Updates. The latest release's version is read from the repository (theme/update/latest.json: from GitHub, else
-// through jsDelivr), at most once a day unless asked (MENU › Audio Archive › Check for updates), and an UPDATE chip in
-// the bottom bar (transport.js) appears when it is newer than the installed theme (THEME_ROOT\VERSION). Its menu
+// through jsDelivr), at most once a day unless asked (MENU > Audio Archive > Check for updates). The manual check
+// opens a menu for a newer release. Its update action
 // starts tools\update.ps1, which downloads what changed, checks it, closes foobar2000, installs and starts it again.
 
 const UPD_REPO = "ericzhang12111-cell/RhinE";
 const UPD_DAY = 20 * 3600 * 1000;   // a check a day at most, a little under, so the same start time each day checks
-const UPD = { latest: null, available: false };   // latest: { version, tag, date, notes: { en: [], zh: [] } }
+const UPD = { latest: null };   // latest: { version, tag, date, notes: { en: [], zh: [] } }
 
 function themeVersion() {
     try { return String(utils.ReadTextFile(THEME_ROOT + "VERSION", 65001)).trim(); } catch (e) { return ""; }
@@ -35,7 +35,7 @@ function updGet(url, onDone) {
     window.SetTimeout(poll, 100);
 }
 // done(latest or null when neither source answered)
-function checkUpdate(done) {
+function checkUpdate(done = () => {}) {
     const raw = updEnv("RHINE_RAW", "https://raw.githubusercontent.com"), cdn = updEnv("RHINE_CDN", "https://cdn.jsdelivr.net/gh");
     // jsDelivr: @latest (the newest release's tag) rather than @main, whose lookup it caches for up to 12 hours
     const urls = [`${raw}/${UPD_REPO}/main/theme/update/latest.json`, `${cdn}/${UPD_REPO}@latest/theme/update/latest.json`];
@@ -48,7 +48,6 @@ function checkUpdate(done) {
                 UPD.latest = j;
                 setSetting("updateLatest", JSON.stringify(j), true);
                 setSetting("updateChecked", Date.now(), true);
-                refreshUpdate();
                 done(j);
             } else next(i + 1);
         });
@@ -56,13 +55,7 @@ function checkUpdate(done) {
     next(0);
 }
 try { UPD.latest = JSON.parse(getSetting("updateLatest", "null")); } catch (e) { UPD.latest = null; }
-refreshUpdate();
 const updateDue = () => getSetting("updateCheck", true) !== false && Date.now() - (+getSetting("updateChecked", 0) || 0) > UPD_DAY;
-// whether the chip shows: worked out when something changes, not on every paint (settings are read from a file)
-function refreshUpdate() {
-    UPD.available = !!(UPD.latest && cmpVersion(UPD.latest.version, themeVersion()) > 0 && getSetting("updateSkip", "") !== UPD.latest.version);
-    return UPD.available;
-}
 const releasePage = tag => `https://github.com/${UPD_REPO}/releases${tag ? "/tag/" + tag : ""}`;
 function openUrl(url) { try { new ActiveXObject("WScript.Shell").Run(url); } catch (e) { /* no browser */ } }
 
@@ -76,7 +69,7 @@ function runUpdater() {
     } catch (e) { openUrl(releasePage(UPD.latest && UPD.latest.tag)); }
 }
 
-// the chip's menu: what is new (the release's own lines), update now, the release page, skip, daily checks
+// The manual check's release menu.
 function updateMenu(x, y) {
     const L = UPD.latest;
     if (!L) return;
@@ -87,12 +80,10 @@ function updateMenu(x, y) {
     m.AppendMenuSeparator();
     m.AppendMenuItem(0, 1, tr("Update to {0} now (foobar2000 restarts)", L.version));
     m.AppendMenuItem(0, 2, tr("What's new in {0}…", L.version));
-    m.AppendMenuItem(0, 3, tr("Skip this version"));
     m.AppendMenuSeparator();
     m.AppendMenuItem(getSetting("updateCheck", true) !== false ? 0x8 : 0, 4, tr("Check for updates daily"));
     const id = m.TrackPopupMenu(x, y, 0);
     if (id === 1) runUpdater();
     else if (id === 2) openUrl(releasePage(L.tag));
-    else if (id === 3) { setSetting("updateSkip", L.version, true); send("update-state"); refreshUpdate(); window.Repaint(); }
     else if (id === 4) setSetting("updateCheck", getSetting("updateCheck", true) === false, true);
 }

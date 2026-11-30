@@ -4,6 +4,58 @@ const sameQueuedTrack = (a, b) => !!(a && b && a.RawPath === b.RawPath && a.SubS
 const sameQueueEntry = (a, b) => !!(a && b && a.PlaylistIndex === b.PlaylistIndex &&
     a.PlaylistItemIndex === b.PlaylistItemIndex && sameQueuedTrack(a.Handle, b.Handle));
 
+let automaticAlbumQueue = [];
+
+function syncAutomaticAlbumQueue() {
+    if (!automaticAlbumQueue.length) return;
+    const queue = plman.GetPlaybackQueueContents();
+    automaticAlbumQueue = automaticAlbumQueue.filter(entry => queue.some(item => sameQueueEntry(entry, item)));
+}
+
+function startArchivePlayback(pl, at, queueAlbum) {
+    const before = plman.GetPlaybackQueueContents();
+    const previousAuto = automaticAlbumQueue;
+    const oldAlbum = new Set();
+    if (queueAlbum) {
+        for (const entry of previousAuto) {
+            const index = before.findIndex(item => sameQueueEntry(entry, item));
+            if (index >= 0) oldAlbum.add(index);
+        }
+        automaticAlbumQueue = [];
+        if (oldAlbum.size) plman.RemoveItemsFromPlaybackQueue([...oldAlbum].sort((a, b) => a - b));
+    }
+    plman.ActivePlaylist = pl;
+    plman.ExecutePlaylistDefaultAction(pl, at);
+    let queue = plman.GetPlaybackQueueContents();
+    // Starting a playlist directly can flush the native queue.
+    if (!queue.length && before.length) {
+        const playlists = new Map();
+        before.forEach((entry, i) => { if (!oldAlbum.has(i)) appendQueueEntry(entry, playlists); });
+        queue = plman.GetPlaybackQueueContents();
+    }
+    if (!queueAlbum) {
+        automaticAlbumQueue = previousAuto;
+        syncAutomaticAlbumQueue();
+        return;
+    }
+    if (queue.length && !oldAlbum.size) return;
+    const count = plman.PlaylistItemCount(pl);
+    for (let i = at + 1; i < count; i++) plman.AddPlaylistItemToPlaybackQueue(pl, i);
+    automaticAlbumQueue = plman.GetPlaybackQueueContents().slice(queue.length);
+}
+
+function appendQueueEntry(entry, playlists) {
+    const { PlaylistIndex: pl, PlaylistItemIndex: at, Handle: handle } = entry;
+    if (pl >= 0 && pl < plman.PlaylistCount && at >= 0 && at < plman.PlaylistItemCount(pl)) {
+        if (!playlists.has(pl)) playlists.set(pl, plman.GetPlaylistItems(pl));
+        if (sameQueuedTrack(playlists.get(pl)[at], handle)) {
+            plman.AddPlaylistItemToPlaybackQueue(pl, at);
+            return;
+        }
+    }
+    plman.AddItemToPlaybackQueue(handle);
+}
+
 function enqueueTracks(items, source = null) {
     if (!items || !items.Count) return 0;
     const before = plman.GetPlaybackQueueContents().length;
@@ -73,16 +125,7 @@ function moveQueuedTrack(snapshot, from, to) {
     tail.splice(to - start, 0, entry);
 
     const playlists = new Map();
-    const linked = tail.map(q => {
-        const pl = q.PlaylistIndex, at = q.PlaylistItemIndex;
-        if (pl < 0 || pl >= plman.PlaylistCount || at < 0 || at >= plman.PlaylistItemCount(pl)) return false;
-        if (!playlists.has(pl)) playlists.set(pl, plman.GetPlaylistItems(pl));
-        return sameQueuedTrack(playlists.get(pl)[at], q.Handle);
-    });
     plman.RemoveItemsFromPlaybackQueue(tail.map((q, i) => start + i));
-    tail.forEach((q, i) => {
-        if (linked[i]) plman.AddPlaylistItemToPlaybackQueue(q.PlaylistIndex, q.PlaylistItemIndex);
-        else plman.AddItemToPlaybackQueue(q.Handle);
-    });
+    for (const entry of tail) appendQueueEntry(entry, playlists);
     return true;
 }

@@ -242,24 +242,16 @@ function readDsp() {
 readDsp();
 // updates: a check a day at most, a few seconds after the start and then while foobar2000 stays open (looked at every
 // hour); MENU › Audio Archive › Check for updates asks now and says what it found
-const autoCheck = () => { if (updateDue()) checkUpdate(j => { if (j) window.Repaint(); }); };
+const autoCheck = () => { if (updateDue()) checkUpdate(); };
 window.SetTimeout(autoCheck, 8000);
 window.SetInterval(autoCheck, 3600 * 1000);
-onMessage("update-state", () => { refreshUpdate(); window.Repaint(); });
 onMessage("update-check", () => checkUpdate(j => {
     if (!j) { fb.ShowPopupMessage(tr("Could not check for updates: GitHub and jsDelivr did not answer. The releases are at {0}", releasePage()), "Audio Archive"); return; }
     if (cmpVersion(j.version, themeVersion()) <= 0) { fb.ShowPopupMessage(tr("RhinE {0} is the latest version.", themeVersion()), "Audio Archive"); return; }
-    if (getSetting("updateSkip", "") === j.version) setSetting("updateSkip", "", true);   // asked for: show it even if skipped
-    refreshUpdate();
-    window.Repaint();
-    window.SetTimeout(() => { const a = hits.get("update"); if (a) updateMenu(a.x, a.y); }, 300);
+    window.SetTimeout(() => updateMenu(W - dp(24), TP()), 300);
 }));
 
 function on_dsp_preset_changed() { if (readDsp()) window.Repaint(); }
-
-// volume (dB) <-> position 0..1 on a perceptual curve
-const vol2pos = db => clamp((Math.pow(10, db / 50) - 0.01) / 0.99, 0, 1);
-const pos2vol = p => p <= 0 ? -100 : 50 * Math.log10(0.99 * p + 0.01);
 
 // right group, right to left: ORDER, VOL. Returns its left edge.
 // (The LIGHT / DARK switch that stood at the right end is gone in 2.0.1: T, MENU › Audio Archive and 06 STYLE switch the mode.)
@@ -336,16 +328,7 @@ function drawStatus(gr) {
     x -= dp(10);
     x -= label(gr, "AUDIO ARCHIVE", st(ST.sigB, C.fg), x, by, 2);
     x -= dp(10);
-    if (counts.files >= 0) x -= label(gr, tr("{0} FILES · {1} ALBUMS", fmtCount(counts.files), fmtCount(counts.albums)), st(ST.sig, C["text-muted"]), x, by, 2);
-    // a newer release: an orange chip; its menu tells what is new and updates (lib/update.js)
-    if (UPD.available) {
-        const t = tr("UPDATE {0}", UPD.latest.version), uw = labelWidth(t, st(ST.sec, 0)) + dp(30), uh = dp(20), ux = x - dp(20) - uw;
-        const uy = cy - uh / 2, uhov = hover && hover.id === "update";
-        gr.FillSolidRect(ux, uy, uw, uh, uhov ? C.fg : C.accent);
-        gr.FillSolidRect(ux + dp(9), cy - dp(2.5), dp(5), dp(5), C.bg);
-        label(gr, t, st(ST.sec, C.bg, uhov ? C.fg : C.accent), ux + dp(20), cy - Math.round(labelHeight(ST.sec) / 2));
-        hits.add("update", ux, uy, uw, uh);
-    }
+    if (counts.files >= 0) label(gr, tr("{0} FILES · {1} ALBUMS", fmtCount(counts.files), fmtCount(counts.albums)), st(ST.sig, C["text-muted"]), x, by, 2);
 }
 
 // ------------------------------------------------------------------------------------------------------- mouse
@@ -395,7 +378,6 @@ function on_mouse_lbtn_up(x, y) {
     else if (a.id === "vinyl-screen") send("vinyl-screen");
     else if (a.id === "queue-toggle") send("queue-open");
     else if (a.id === "order") orderMenu(a);
-    else if (a.id === "update") updateMenu(a.x, a.y);
     else if (a.id === "dsp") { dspMenu(a.x, a.y + a.h); if (readDsp()) window.Repaint(); }
     else if (a.id === "shuffle") shuffleLibrary();
     else if (a.id === "cover") send("inspect");

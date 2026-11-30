@@ -206,7 +206,9 @@ function drawGrid(gr) {
 // row). Another control that does not fit its row folds too: the widest first, LAYOUT last. "Compact top bar" (the
 // archive's menu) folds all but LAYOUT whatever the width, and puts the two rows on one when that fits.
 function drawArchiveBar(gr) {
-    const grid = AR.layout === "grid", xr = arrayW() - dp(32), y1 = dp(22), y2 = dp(54), x0 = dp(32);
+    const grid = AR.layout === "grid", y1 = dp(22), y2 = dp(54), x0 = dp(32);
+    const right = arrayW() - dp(32);
+    const xr = archiveInfoHidden && curAlbum() ? Math.min(right, W - dp(40) - archiveInfoToggleWidth()) : right;
     const fw = drawFilterChip(gr, x0, grid ? y2 : y1);
     const pw = drawPickButton(gr, x0 + (fw ? fw + dp(12) : 0), grid ? y2 : y1);
     // what each row has for its controls: right of the filter chip and RANDOM PICK, or of the least of the grid's title

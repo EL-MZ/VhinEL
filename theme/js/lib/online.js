@@ -513,7 +513,7 @@ function onlinePlay(name, songs, at = 0, meta = null, opt = {}) {
     }
     utils.WriteTextFile(file, lines.join("\r\n") + "\r\n", false);
     if (opt.recent !== false) onlRemember({ src, id: meta ? meta.id : null, name, cover: (meta && meta.cover) || list[start].cover || "", count: list.length, pl: title, pos: start + 1, sid: String(list[start].id) });
-    const pl = plman.FindOrCreatePlaylist(title, true), gen = ++ONL.playGen;
+    const pl = opt.archive ? archivePlaylist(title) : plman.FindOrCreatePlaylist(title, true), gen = ++ONL.playGen;
     plman.ClearPlaylist(pl);
     plman.AddLocations(pl, [file], false);
     if (opt.noplay) { plman.ActivePlaylist = pl; return true; }
@@ -521,7 +521,11 @@ function onlinePlay(name, songs, at = 0, meta = null, opt = {}) {
     // the one that plays: the Archive plays album after album into one, faster than they are added.)
     const t0 = Date.now(), go = () => {
         if (gen !== ONL.playGen) return;
-        if (plman.PlaylistItemCount(pl) >= list.length) { plman.ActivePlaylist = pl; plman.ExecutePlaylistDefaultAction(pl, start); return; }
+        if (plman.PlaylistItemCount(pl) >= list.length) {
+            if (opt.archive) startArchivePlayback(pl, start, opt.queueAlbum);
+            else { plman.ActivePlaylist = pl; plman.ExecutePlaylistDefaultAction(pl, start); }
+            return;
+        }
         if (Date.now() - t0 < 30000) window.SetTimeout(go, 100);
     };
     window.SetTimeout(go, 100);

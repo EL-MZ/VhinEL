@@ -2,22 +2,22 @@
 
 **A vinyl record archive and interactive turntable for foobar2000.**
 
-VHINEL is a fork of [RhinE](https://github.com/ericzhang12111-cell/RhinE) that turns its CD-style archive into shelves of vinyl jackets. Pick an album, pull the record from its sleeve, and drop it onto the platter. foobar2000 starts playback as the stylus lands.
+VHINEL is a fork of [RhinE](https://github.com/ericzhang12111-cell/RhinE) with a browsable vinyl archive and an interactive listening room. Flip through the crates, pull an LP from its jacket, set it on the platter, and lower the needle to start playback in foobar2000.
 
-![VHINEL demo showing three LP jackets flipping in Array, selecting Night Signal, pulling the record onto the platter, and opening Now Spinning after playback begins](screenshots/vhinel-playback.gif)
+![Immersion demo showing rack browsing, sleeve inspection, vinyl cueing, turntable controls, the playback queue, and material changes](screenshots/vhinel-immersion.webp)
 
-[Install VHINEL](#install-vhinel) · [Controls and settings](GUIDE.md) · [Blender assets and build notes](authoring/vinyl/INTEGRATION.md)
+[Explore Immersion](#immersion) · [Install VHINEL](#install-vhinel) · [Controls and settings](GUIDE.md) · [Blender assets and build notes](authoring/vinyl/INTEGRATION.md)
 
 ## What's new in VHINEL
 
 | Feature | What changed |
 | --- | --- |
 | **Vinyl Archive** | Use the wheel or `↑` and `↓` to flip through records in Array. Each jacket pivots from its bottom edge onto the pile in front. Reverse direction to return it. Click an exposed sleeve or spine to select it. The previous crate stays visible and clickable on the right. The Room view also uses vinyl jackets, and Cover Grid is available for browsing by artwork. |
-| **Sleeve backs** | Array gives each jacket visible thickness and its own edge colors. Original back scans take precedence. Generated backs use colors from the front cover and show up to 12 tracks in two columns, with a count of any omitted tracks. |
-| **Interactive turntable** | Open an LP in Array or Room, pull the record out by its rim, and drop it onto the platter. The disc tilts into place and playback starts when the stylus lands. A partial pull or missed drop returns the record to the sleeve. |
-| **Now Spinning** | Open the dedicated view from the transport bar. The playing sleeve lies behind the turntable. Right-click to choose **Wood** or **Plain** and scroll or use `+` and `-` to zoom. Click **Fullscreen**, double-click the deck, or press `F11` to fill the screen. `Esc` exits fullscreen and then returns to the previous view. Array and Room can open it after 30 seconds of inactivity and dismiss it on mouse movement. |
+| **Sleeve backs** | Array gives each jacket visible thickness and its own edge colors. Generated backs use colors from the front cover and show up to 12 tracks in a small, centered list. |
+| **Interactive turntable** | Open an LP in Array or Room. Drag the jacket sideways or click it to see the back. With the front facing you, pull the record out by its rim and drop it onto the platter. The disc settles silently. Click the tonearm or Play to lower the needle and start playback. A partial pull or missed drop returns the record to the sleeve. |
+| **Immersion listening room** | Browse the Array crates behind the deck, inspect and cue a record, then use the deck controls or queue drawer. Switch between Front and Inclined views and choose independent floor, rack, and wall finishes. |
 | **Playback animation** | Album artwork becomes the rotating center label, with a VHINEL label as fallback. The disc makes one turn in about 3.6 seconds and holds its position when paused. The tonearm follows album progress when album duration is available, or track progress otherwise. |
-| **Editable playback queue** | Open `QUEUE` in the player bar to see upcoming tracks. Drag rows to reorder them, or use the row menu to move or remove an entry. The player bar shows the queue count. |
+| **Editable playback queue** | Starting an album from Archive fills an empty queue with its remaining tracks. Switching albums replaces the automatically queued tracks. Open `QUEUE` in the player bar to reorder or remove tracks, or click **Empty Queue** to clear all upcoming tracks. |
 | **Add to queue** | In Archive, drag a cover or track row to the right and release when `ADD TO QUEUE` appears. In Playlists, select tracks and click or swipe right on the header's `ADD TO QUEUE` button, or drop the selection onto the right-hand panel. |
 | **Copy tracks between playlists** | Use `Add to playlist` beside `LAYOUT`, drag selected tracks onto a destination playlist, or right-click the destination and choose `Add selected tracks here`. Tracks already in the destination are skipped. |
 
@@ -43,15 +43,24 @@ Drag the record over the platter and release it.
 
 ### 4. Listen as the stylus lands
 
-The record settles onto the platter, the tonearm lowers, and foobar2000 starts playback. Click **Return to Archive** or press `Esc` to browse again.
+Dropping the record opens **Now Spinning** with the needle raised. Click the tonearm or **Play** to start. Lift the needle to pause, then drop it to resume from the same position.
 
 ![Record seated on the platter with the tonearm lowered and the sleeve alongside](screenshots/3.png)
 
-### 5. Open Now Spinning
+## Immersion
 
-During playback, open **Now Spinning** from the transport bar next to **Queue**. Click **Fullscreen**, double-click the turntable, or press `F11` to fill the screen. Press `Esc` to leave fullscreen.
+Open **Immersion** from the header or **Now Spinning** from the transport. Both open the same listening room.
 
-![Fullscreen close-up of the turntable with the record playing](screenshots/5.png)
+| Control | What you can do |
+| --- | --- |
+| **Record Racks** | Click a rear crate or the button to move into the shelves. Use the wheel or `↑` and `↓` to flip records, and `←` and `→` to switch crates. Click a jacket to inspect it, drag it sideways to see the back, or click it again to carry it to the deck. |
+| **Turntable** | Pull the record by its rim and drop it on the platter to cue it. Click the tonearm or press `Space` to start, pause, or resume. Use the deck buttons to go to the previous or next track, and drag the fader to set volume. |
+| **Deck displays** | The front panels show the title, elapsed and total time, and audio format. Drag the seek bar in the track display to move through a seekable track. |
+| **Album Details and Queue** | Click **Album Details** to see the track list. Use **+** to queue a track. Click or pull the **Queue** tab to open the drawer. Drag a row by its grip to reorder it, click its cross to remove it, or double-click a title to play it. |
+| **Camera** | The room opens in **Front** view. Use **Cam** to switch to **Inclined**, `+` and `-` to zoom, or `F11` for fullscreen. |
+| **Finishes** | Use the **Finishes** menu to set the **Floor**, **Rack**, and **Wall** independently. The default room uses lagoon marble, natural walnut veneer, and Painted Plaster 002. Choose from three wood floor patterns, three marble finishes, and four wall surfaces. |
+
+[Watch the Archive and Now Spinning walkthrough](screenshots/vhinel-playback.gif)
 
 ## Install VHINEL
 
@@ -59,10 +68,10 @@ During playback, open **Now Spinning** from the transport bar next to **Queue**.
 
 ### Update a portable RhinE installation
 
-1. Download this repository via **Code → Download ZIP** and extract it. Keep all the `VHINEL-foobar-update.zip.*` parts together in [`authoring/vinyl`](authoring/vinyl).
-2. Close foobar2000. Open `VHINEL-foobar-update.zip.001` in [7-Zip](https://www.7-zip.org/).
-3. Extract into the portable player's `foobar2000\profile` folder. Merge the `themes` folder and replace matching files so the update lands in `foobar2000\profile\themes\audio-archive`.
-4. Start foobar2000 and open **Archive → Array** or **Room**.
+1. Download this repository via **Code → Download ZIP** and extract it.
+2. Close foobar2000. In the extracted `theme` folder, select the `assets` and `js` folders.
+3. Copy them into the portable player's `foobar2000\profile\themes\audio-archive` folder. Merge the folders and replace matching files when prompted.
+4. Start foobar2000 and open **Immersion** from the header.
 
 ### Install from this repository
 
@@ -75,3 +84,5 @@ For future VHINEL updates, use this repository's files. The inherited in-app upd
 VHINEL is based on [RhinE 2.3.0](https://github.com/ericzhang12111-cell/RhinE/tree/v2.3.0). It inherits library browsing, artist files, the playlist manager, synced lyrics, Signal and Classic visualizers, online music integration, and appearance settings. See the [user guide](GUIDE.md) and [upstream changelog](CHANGELOG.md).
 
 Thanks to the RhinE authors and contributors and to the developers of foobar2000, Columns UI, JSplitter, and Blender. See [full credits](GUIDE.md#credits-and-licence). The theme is distributed under the [MIT License](LICENSE).
+
+The wood floor and painted plaster textures are from [ambientCG](https://docs.ambientcg.com/license/). The natural walnut veneer is from [Poly Haven](https://polyhaven.com/a/natural_walnut_veneer). Both providers release these textures under CC0.

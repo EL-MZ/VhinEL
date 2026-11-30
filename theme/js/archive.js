@@ -119,7 +119,7 @@ function buildShelves() {
         s.name = s.segs.length > 1 ? s.segs.map(g => g.name).join("  ·  ") : one ? one.name + (one.parts > 1 ? `  ${one.part} / ${one.parts}` : "") : "";
     });
     SHELVES = out;
-    SHELF_SPAN = Math.max(SHELF_MIN, ...out.map(s => s.slots));
+    SHELF_SPAN = Math.max(0, ...out.map(s => s.albums.length));
 }
 // a row's name as shown: each group on it by its name (groupName), a part of a longer group with its number; full: a
 // folder by its whole path (the list of every shelf)
@@ -147,6 +147,7 @@ LIB_LISTENERS.push(kind => {
     // artist's albums shown (the ARTIST page, the artist file: artist.js), those cached layers are drawn again too
     if (!coverPaint) coverPaint = window.SetTimeout(() => {
         coverPaint = 0;
+        if (VPLAYER.screen) { window.Repaint(); return; }
         if ((AR.page === "artist" || AF.open) && artistCoversNew()) { AR.dirtyInfo = true; AF.dirty = true; window.Repaint(); }
         else window.RepaintRect(0, 0, arrayW(), H);
     }, 16);
@@ -154,7 +155,7 @@ LIB_LISTENERS.push(kind => {
 // rows rebuilt (catalog, grouping, layout): select `key` again where it now is, else stay near the same row
 function placeSelection(key) {
     pickStop();   // the rows are rebuilt: a run's places no longer hold
-    if (AR.layout !== "grid") buildShelves();
+    buildShelves();
     const R = arRows();
     // An album or track not listed yet (a track before the worker has listed them, an album still indexing) is kept as
     // wanted and looked for again with the next catalog, until something else is selected by hand.
@@ -207,17 +208,18 @@ function rowState(gi) {
 }
 // the row scrolls (in slots) only when it is longer than the array shows; the selected case then sits a few places
 // from the front
-const scrollTarget = (sel, row) => roomOn() ? roomScroll(sel, row) : clamp(slotOf(row, sel) - 4, 0, Math.max(0, slotCount(row) - slotsInView()));
+const shelfScroll = (sel, row) => clamp(slotOf(row, sel) - 4, 0, Math.max(0, slotCount(row) - slotsInView()));
+const scrollTarget = (sel, row) => roomOn() ? roomScroll(sel, row) : shelfScroll(sel,row);
 let SLOTS_IN_VIEW = { key: "", n: 0 };
 function archiveArrayMeta() { return vinylAssets() ? vinylArray() : CASE_META.array; }
 function archiveArrayAxes() { return vinylAssets() ? vinylArray().axes : CASE_META.axes; }
 function slotsInView() {
-    const key = `${W}|${H}|${CASE_DIR}|${STATE.arrayScale}`;
+    const aw = arrayW(), key = `${aw}|${H}|${CASE_DIR}|${STATE.arrayScale}`;
     if (SLOTS_IN_VIEW.key === key) return SLOTS_IN_VIEW.n;
-    const k = arK(), ax = archiveArrayAxes(), m = archiveArrayMeta(), S = CASE_META.array_res[0] * k, [Ox, Oy] = origin(), aw = arrayW();
+    const k = arK(), ax = archiveArrayAxes(), m = archiveArrayMeta(), S = CASE_META.array_res[0] * k, [Ox, Oy] = origin();
     let n = 0;
     while (n < 400) {
-        const depth = vinylAssets() ? crateDepth(n) : n;
+        const depth = vinylAssets() ? crateDepth(n,SHELF_MAX) : n;
         const ox = Ox + depth * ax.y[0] * k - m.origin[0] * k, oy = Oy + depth * ax.y[1] * k - m.origin[1] * k;
         if (ox + S * .7 > aw || oy < dp(84) - S * .05) break;   // a lifted case's top stays under the two-row bar
         n++;
@@ -504,7 +506,10 @@ function archiveUpdate(dt) {
 }
 // the cases of a row that can be on screen (with room for lift and gap): cases enter and leave out of sight, behind
 // the edges and fades, instead of popping in or out where they stand when the row scrolls
-function caseWindow(r, row, pos = r.pos.x, scroll = r.scroll.x) {
+function archiveRackScroll(r) {
+    return archiveInfoHidden ? 0 : r.scroll.x;
+}
+function caseWindow(r, row, pos = r.pos.x, scroll = vinylAssets() && !roomOn() ? archiveRackScroll(r) : r.scroll.x) {
     if (roomOn()) return roomCaseWindow(r, row, scroll);
     const n = row ? row.albums.length : 0;
     if (!n || W <= 0) return [0, -1];
@@ -512,7 +517,7 @@ function caseWindow(r, row, pos = r.pos.x, scroll = r.scroll.x) {
     const aw = arrayW(), margin = dp(160), x = -pos * ROWP, g = arrayGeom();
     let i0 = -1, i1 = -1;
     for (let i = 0; i < n; i++) {
-        const slot = slotOf(row, i) - scroll, y = vinylAssets() ? crateDepth(slot) : slot;
+        const slot = slotOf(row, i) - scroll, y = vinylAssets() ? crateDepth(slot,row.albums.length) : slot;
         if (y < -30 || y > 60) continue;
         const ox = Ox + (x * ax.x[0] * g.sx + y * ax.y[0]) * k - m.origin[0] * k, oy = Oy + (x * ax.x[1] * g.sy + y * ax.y[1]) * k - m.origin[1] * k;
         if (ox < aw + margin && ox + S > -margin && oy < H + margin && oy + S > -margin * 2) { if (i0 < 0) i0 = i; i1 = i; }
@@ -637,19 +642,57 @@ function caseTargets(i, r, active, row, hover = -1) {
 // the album file's width (lib/bus.js side "file"; w: a width to try), narrower when the array would keep less than 444 dp
 const fileW = (w = side("file")) => Math.round(Math.min(dp(w), Math.max(dp(SIDES_RANGE.file[0]), W - dp(24 + 444))));
 const infoX = () => W - dp(24) - fileW();
-const arrayW = () => Math.max(dp(300), infoX() - dp(24));
+let archiveInfoHidden = !!getSetting("archiveInfoHidden", false);
+const arrayW = () => Math.max(dp(300), archiveInfoHidden ? W : infoX() - dp(24));
+
+function toggleArchiveInfo() {
+    archiveInfoHidden = !archiveInfoHidden;
+    setSetting("archiveInfoHidden", archiveInfoHidden);
+    AR.info = null;
+    AR.dirtyInfo = true;
+    if (AR.layout === "grid") GRID.reveal = true;
+    archiveResize();
+    window.Repaint();
+}
+
+const archiveInfoToggleWidth = () => Math.max(
+    labelWidth(tr("SHOW DETAILS"), st(AR_ST.key, C.fg)),
+    labelWidth(tr("HIDE DETAILS"), st(AR_ST.key, C.fg))
+) + dp(24);
+
+function drawArchiveInfoToggle(gr) {
+    if (!curAlbum()) return;
+    const hot = hover?.id === "ar-info-toggle";
+    const caption = tr(archiveInfoHidden ? "SHOW DETAILS" : "HIDE DETAILS");
+    const s = st(AR_ST.key, C.fg);
+    const w = archiveInfoToggleWidth(), h = dp(30), x = W - dp(24) - w, y = dp(18);
+    gr.FillSolidRect(x, y, w, h, C.bg);
+    box(gr, x, y, w, h, hot ? C.accent : C["line-dim"]);
+    label(gr, caption, s, x + w / 2, y + Math.round((h - labelHeight(s)) / 2), 1);
+    hits.add("ar-info-toggle", x, y, w, h);
+}
 // Preserve case size on ultrawide views; fit additional shelves across the available width.
 let ARRAY_GEOM = null;
 function arrayGeom() {
     const aw = arrayW(), total = arRows().length;
-    const key = [W, H, CASE_DIR, STATE.arrayScale, total, SHELF_SPAN, AR.layout].join("|");
+    const key = [aw, H, CASE_DIR, STATE.arrayScale, total, SHELF_SPAN, AR.layout, archiveInfoHidden].join("|");
     if (ARRAY_GEOM && ARRAY_GEOM.key === key) return ARRAY_GEOM;
     const vinyl = AR.layout === "array" && !!vinylAssets();
     const g = { key, vinyl, wide: aw > H * 2, count: 4, x: Math.round(aw * .37), y: H - dp(87), sx: 1, sy: 1 };
     if (roomOn()) { g.wide = false; g.count = ROOM_BEHIND; return (ARRAY_GEOM = g); }   // room.js: the shelves behind
-    if (g.wide) {
+    if (vinyl && archiveInfoHidden) {
+        const k=arK(), bounds=archiveRackBounds(), gap=dp(18);
+        const width=(bounds.right-bounds.left)*k, pitch=width+gap;
+        g.wide=true;
+        g.count=Math.max(1,Math.min(total,Math.floor((aw-gap)/pitch)));
+        const left=(aw-(g.count*pitch-gap))/2;
+        g.x=left+(g.count-1)*pitch-bounds.left*k;
+        g.y=H-dp(110)-bounds.bottom*k;
+        g.sx=pitch/(ROWP*archiveArrayAxes().x[0]*k);
+        g.sy=0;
+    } else if (g.wide) {
         const k = arK(), ax = archiveArrayAxes(), meta = archiveArrayMeta(), sz = CASE_META.array_res[0];
-        const pad = dp(48), along = vinylAssets() ? crateRailCount(SHELF_SPAN) : (SHELF_SPAN - 1) * PITCH;
+        const pad = dp(48), along = vinylAssets() ? crateRearDepth(SHELF_SPAN) : (Math.max(SHELF_MIN,SHELF_SPAN) - 1) * PITCH;
         const span = (along * ax.y[0] + sz) * k, pitch = ROWP * ax.x[0] * k;
         const capacity = clamp(Math.floor((aw - pad * 2 - span) / pitch) + 1, 4, 24);
         g.count = Math.max(1, Math.min(total || 1, capacity));
@@ -697,7 +740,22 @@ function arZoom() {
     // Keep room for the crate on the right when the album file leaves a narrow browsing area.
     return AR.layout === "array" && vinylAssets() && arRows().length > 1 ? Math.min(zoom, aw / dp(625)) : zoom;
 }
-const arK = () => AS * SCALE * arZoom();   // array sprite px → screen px
+function archiveRackBounds() {
+    const ax=archiveArrayAxes(), rear=crateRearDepth(SHELF_SPAN);
+    return {
+        left:-2.12*ax.x[0]+CRATE_LIP*ax.y[0], right:2.12*ax.x[0]+rear*ax.y[0],
+        bottom:2.12*ax.x[1]+CRATE_LIP*ax.y[1]-.45*ax.z[1],
+        top:-2.12*ax.x[1]+rear*ax.y[1]+2*CRATE_HALF_JACKET*ax.z[1]
+    };
+}
+function arK() {
+    const normal=AS*SCALE*arZoom();
+    if (!archiveInfoHidden || AR.layout!=="array" || !vinylAssets() || roomOn()) return normal;
+    const bounds=archiveRackBounds(), aw=arrayW(), gap=dp(18);
+    const count=Math.max(1,Math.min(arRows().length,Math.floor(aw/dp(520))));
+    return Math.max(.01,Math.min(normal,(aw-(count+1)*gap-1)/(count*(bounds.right-bounds.left)),
+        (H-dp(178))/(bounds.bottom-bounds.top)));
+}
 // the album index fits between ALBUM / SELECT and the row switcher
 const RULER_STEP = 7;
 const rulerX0 = () => Math.round(arrayW() * .34);
@@ -774,6 +832,10 @@ function halfImage(src) {
 }
 // the floor, then every row's shade and glow; false when the floor is plain
 function drawFloor(gr, rows, G, Ox, Oy, k, toScreen) {
+    if (vinylAssets()) {
+        vinylTable(gr,{dx:Ox,dy:Oy,k});
+        return true;
+    }
     const F = floorImages();
     if (!F) return false;
     const pm = F.meta.plate, sm = F.meta.shade, [rw, rh] = sm.res, [so0, so1] = sm.origin;
@@ -785,8 +847,8 @@ function drawFloor(gr, rows, G, Ox, Oy, k, toScreen) {
     // "glow": false in floor.json: shade only (no reflections of the cases and strips in the floor)
     for (const layer of F.meta.glow === false ? ["shade-"] : ["shade-", "glow-"]) for (const [gi, r] of rows) for (const part of ["", "-far"]) {
         const row = G[gi], pos = r.pos.x, x = -pos * ROWP;
-        const n = vinylAssets() ? crateRailCount(slotCount(row)) : slotCount(row);
-        const offset = r.scroll.x * (vinylAssets() ? CRATE_PITCH : PITCH);
+        const n = slotCount(row);
+        const offset = r.scroll.x * PITCH;
         // the floor in front of a row shows as far as no row stands there: as the row in front fades out, it appears
         const far = gi > 0 ? 1 - rowAlpha(pos - 1) / 255 : 1;
         const alpha = Math.round(rowAlpha(pos) * (1 - rowTint(pos)) * (part ? far : 1));
@@ -896,6 +958,7 @@ function archiveHidden() { pickStop(); AR.playAfter = null; AF.layer = null; AF.
 
 // covers of what is on screen, nearest first: the current row around the selection, then the rows behind
 function requestVisibleThumbs() {
+    if (VPLAYER.screen) { IMMERSION.requested=""; window.Repaint(); return; }
     const crate = !!vinylAssets();
     if (AR.layout === "grid" || roomOn()) {
         if (crate) scheduleCrateJackets([], []);
@@ -930,13 +993,14 @@ function requestVisibleThumbs() {
 // ------------------------------------------------------------------------------------------------------ drawing
 const QM = new Float32Array(6);
 // image into the parallelogram q (sprite px; q[0] top-left, q[1] top-right, q[3] bottom-left) placed at (ox, oy) × k
-function quadImage(gr, img, q, ox, oy, k, alpha = 255) {
+function quadImage(gr, img, q, ox, oy, k, alpha = 255, source = null) {
     const w = img.Width, h = img.Height;
     QM[0] = (q[1][0] - q[0][0]) * k / w; QM[1] = (q[1][1] - q[0][1]) * k / w;
     QM[2] = (q[3][0] - q[0][0]) * k / h; QM[3] = (q[3][1] - q[0][1]) * k / h;
     QM[4] = ox + q[0][0] * k; QM[5] = oy + q[0][1] * k;
     gr.SetTransform(QM);
-    gr.DrawImage(img, 0, 0, w, h, 0, 0, w, h, 0, alpha);
+    if (source) gr.DrawImage(img, 0, 0, w, h, ...source, 0, alpha);
+    else gr.DrawImage(img, 0, 0, w, h, 0, 0, w, h, 0, alpha);
     gr.ResetTransform();
 }
 const quadPts = (q, ox, oy, k) => q.flatMap(([x, y]) => [ox + x * k, oy + y * k]);
@@ -955,10 +1019,9 @@ function tintedCover(gr, q, ox, oy, k, alpha, f, sharp, blur = null, cl = 1) {
     if (sharp && a2 > .004) quadImage(gr, sharp, q, ox, oy, k, Math.round(alpha * a2));
 }
 // one rail sprite at screen point (sx, sy) of its slot; rows behind are tinted like their cases
-function drawRailSlot(gr, it, sx, sy, k, aw) {
+function drawRailSlot(gr, it, sx, sy, k, aw, alpha = rowAlpha(it.pos), f = rowTint(it.pos)) {
     const img = accentShift(ARIMG.rail[it.rail]), [rw, rh] = RAIL_META.res, ox = sx - RAIL_META.origin[0] * k, oy = sy - RAIL_META.origin[1] * k;
     if (ox > aw || ox + rw * k < 0 || oy > H || oy + rh * k < 0) return;
-    const alpha = rowAlpha(it.pos), f = rowTint(it.pos);
     drawTinted(gr, img, "rail-" + it.rail, f, ox, oy, rw * k, rh * k, alpha);
     // the row's number on the front end's label plate, fading out as the row is tinted past readable
     const la = Math.round(alpha * readable(f));
@@ -1049,12 +1112,26 @@ function drawArchive(gr) {
     if (!LABEL_LIVE) drawFloor(gr, rows, G, Ox, Oy, k, toScreen);   // the wallpaper takes the floor's place
     for (const [gi, r] of rows) {
         const row = G[gi], albums = row.albums, pos = r.pos.x, x = -pos * ROWP, active = gi === AR.group, [i0, i1] = caseWindow(r, row);
-        const crate = !!vinylAssets(), nSlots = crate ? crateRailCount(slotCount(row)) : slotCount(row), items = [];
-        const alpha = crate ? rowAlpha(pos) : 0, tint = crate ? rowTint(pos) : 0;
-        const front = -1-r.scroll.x*CRATE_PITCH, rear = front+nSlots+1.4;
+        if (vinylAssets()) {
+            drawVinylCrate(gr,gi,row,r,toScreen({x,y:0,z:0}),k,i0,i1,{
+                scroll:archiveRackScroll(r), alpha:rowAlpha(pos), tint:rowTint(pos), selected:active ? r.sel : -1,
+                lift:active ? lift : 0, extracted:turn>0, hit:h=>AR.hits.push(h),
+                jacket:(it,face,plate,center)=>{
+                    if (it.isSel) AR.from=center;
+                    if (it.isSel && AR.insp===0) {
+                        AR.selPlate=plate;
+                        for (const [px,py] of face) gr.FillSolidRect(Math.round(px-dp(2)),Math.round(py-dp(2)),dp(4),dp(4),C.accent);
+                    } else if (AR.hover===it.i && AR.hoverRow===it.gi && !AR.inspOn && AR.hoverMode==="label") AR.hoverPlate=plate;
+                },
+                outline:i=>(!active || i!==r.sel || AR.insp!==0) && AR.hover===i && AR.hoverRow===gi &&
+                    !AR.inspOn && AR.hoverMode==="outline"
+            });
+            continue;
+        }
+        const nSlots = slotCount(row), items = [];
         // a rail slot sorts just in front of the case behind it and behind the case standing in it
         if (R) for (let s = -1; s <= nSlots; s++) {
-            const y = s * PITCH - r.scroll.x * (crate ? CRATE_PITCH : PITCH);
+            const y = s * PITCH - r.scroll.x * PITCH;
             if (y < -30 || y > 60) continue;
             items.push({ rail: s < 0 ? "front" : s >= nSlots ? "back" : "mid", gi, pos, x, y, z: 0, close: CLOSE[1] * (y + .4) });
         }
@@ -1062,32 +1139,20 @@ function drawArchive(gr) {
             const c = r.cases.get(i);
             if (!c) continue;
             const isSel = active && i === r.sel;
-            if (crate) {
-                const pose = cratePose(i, r.flip.x, isSel ? lift : 0);
-                const y = crateDepth(slotOf(row, i) - r.scroll.x);
-                // The most recently flipped jacket rests on top of the forward pile.
-                items.push({gi,i,a:albums[i],isSel,pos,x,y,z:isSel ? LIFT_OUT*lift : 0,pose,alpha,tint,
-                    close:100 + (pose.back ? i : -i) + (isSel ? lift*100 : 0)});
-                continue;
-            }
             const y = (slotOf(row, i) - r.scroll.x) * PITCH + c.gap.x, z = c.lift.x + (isSel ? LIFT_OUT * lift : 0);
             // where the case rests without the hover lift: its click area (#7), so the lift under the mouse does not
             // move the case being aimed at
             const yr = (slotOf(row, i) - r.scroll.x) * PITCH + c.gap.to, zr = caseTargets(i, r, active, row, -1).lift + (isSel ? LIFT_OUT * lift : 0);
             items.push({ gi, i, c, a: albums[i], active, isSel, pos, x, y, z, yr, zr, close: CLOSE[1] * y + CLOSE[2] * z * .2 });
         }
-        if (crate) crateLayers(items, r.flip.x, active ? lift : 0);
         items.sort((p, q) => p.close - q.close);
-        if (crate) drawCrateBoards(gr,gi,pos,x,front,rear,toScreen,false);
         for (const it of items) {
             const [sx, sy] = toScreen(it);
             if (it.rail) { drawRailSlot(gr, it, sx, sy, k, aw); continue; }
-            if (it.pose) { drawCrateJacket(gr,it,sx,sy,k); continue; }
             it.rest = toScreen({ x: it.x, y: it.yr, z: it.zr });
             selItem = drawArrayCase(gr, it, sx, sy, k, aw, I) || selItem;
         }
-        if (crate) drawCrateBoards(gr,gi,pos,x,front,rear,toScreen,true);
-        else drawLip(gr, row, gi, r, x, toScreen, k);
+        drawLip(gr, row, gi, r, x, toScreen, k);
     }
     // The case under the mouse was found when the mouse last moved; the shelves may have moved under it since (a shelf
     // switched with the keys, or one gone from view), so it is looked for again where the mouse stands, in this frame's
@@ -1123,6 +1188,7 @@ function drawArchive(gr) {
 }
 // the album file, cached as a layer (with the wallpaper under it, when there is one)
 function drawInfoLayer(gr) {
+    if (archiveInfoHidden) return;
     const wp = LABEL_LIVE ? WP.comp : null;
     if (AR.dirtyInfo || !AR.info || AR.info.wp !== wp) { AR.info = renderLayer(W - infoX() + dp(20), H, drawInfo, AR.info); AR.info.wp = wp; AR.dirtyInfo = false; }
     gr.DrawImage(AR.info.img, infoX() - dp(20), 0, AR.info.w, AR.info.h, 0, 0, AR.info.w, AR.info.h);
@@ -1477,7 +1543,8 @@ function drawInfo(gr, w, h) {
     // AUDIO ARCHIVE / AMBIENT
     let ex = x + label(gr, "AUDIO ARCHIVE", st(AR_ST.eyebrow, C["text-muted"]), x, y);
     ex += label(gr, "  /  ", st(AR_ST.eyebrow, C["text-muted"]), ex, y);
-    label(gr, fitLabel(gname, st(AR_ST.eyebrowB, 0), iw - (ex - x)), st(AR_ST.eyebrowB, C.fg), ex, y);
+    const headingRoom = iw - (ex - x) - archiveInfoToggleWidth() - dp(12);
+    if (headingRoom > 0) label(gr, fitLabel(gname, st(AR_ST.eyebrowB, 0), headingRoom), st(AR_ST.eyebrowB, C.fg), ex, y);
     y += dp(24);
     if (AR.page === "tracks") drawInfoTracks(gr, a, x, y, iw, w, h);
     else if (AR.page === "artist") drawInfoArtist(gr, a, x, y, iw, w, h);
@@ -1710,11 +1777,13 @@ function drawInfoTracks(gr, a, x, y, iw, w, h) {
 // ------------------------------------------------------------------------------------------------------ actions
 // the album playlist (lib/bus.js ARCHIVE_PLAYLIST): the first of that name the theme can refill. An autoplaylist or a
 // locked playlist of the same name is left alone and a fresh one made beside it.
-function archivePlaylist() {
+function archivePlaylist(name = ARCHIVE_PLAYLIST) {
+    // Refilling a playlist would invalidate queue entries linked to its rows.
+    const queued = new Set(plman.GetPlaybackQueueContents().map(q => q.PlaylistIndex));
     for (let i = 0; i < plman.PlaylistCount; i++) {
-        if (plman.GetPlaylistName(i) === ARCHIVE_PLAYLIST && !plman.IsAutoPlaylist(i) && !plman.IsPlaylistLocked(i)) return i;
+        if (plman.GetPlaylistName(i) === name && !queued.has(i) && !plman.IsAutoPlaylist(i) && !plman.IsPlaylistLocked(i)) return i;
     }
-    return plman.CreatePlaylist(plman.PlaylistCount, ARCHIVE_PLAYLIST);
+    return plman.CreatePlaylist(plman.PlaylistCount, name);
 }
 // keep: a track asked for by name, kept even when it is an instrumental the setting leaves out
 function loadAlbum(a, keep) {
@@ -1728,9 +1797,9 @@ function loadAlbum(a, keep) {
     return pl;
 }
 // plays the selected item's album from track `at` (default: the item's own track, else the first)
-function playAlbum(at) {
-    if (isOnline(curAlbum())) { playOnline(curAlbum(), at); return; }
-    const a = curAlbum(), full = albumHandles(a);
+function playAlbum(at, a = curAlbum()) {
+    if (isOnline(a)) { playOnline(a, at); return; }
+    const full = albumHandles(a);
     if (!full || !full.Count) return;
     const want = at !== undefined ? full[clamp(at, 0, full.Count - 1)] : itemTrack(a);
     const pl = loadAlbum(a, want);
@@ -1738,8 +1807,7 @@ function playAlbum(at) {
     const list = plman.GetPlaylistItems(pl);
     let i = 0;
     if (want) for (let k = 0; k < list.Count; k++) if (sameTrack(list[k], want)) { i = k; break; }
-    plman.ActivePlaylist = pl;
-    plman.ExecutePlaylistDefaultAction(pl, i);
+    startArchivePlayback(pl, i, !(albumOf(a) || a).folder);
     AR.tracks.key = "";
 }
 // An online case (lib/onlarchive.js) plays its album's songs from row `at` (default: a track case's own song, else the
@@ -1761,7 +1829,7 @@ function playOnline(a, at, noplay = false) {
         else if (what === "bridge") archiveNote(tr("ONLINE · THE BRIDGE IS NOT ANSWERING"));
         else if (what === "none") archiveNote(tr("Nothing in “{0}” can be played here now.", name));
         else if (noplay) send("view", "playlists");
-    });
+    }, !al.list);
 }
 // the playing track is this item (a track item) or on this album, or in this folder; an online case: the playing song
 // is on it (lib/onlarchive.js onlaHolds)
@@ -1885,6 +1953,7 @@ function archiveMouseLeave() {
     if (AR.hover >= 0 || AR.hoverTick >= 0) { AR.hover = AR.hoverRow = -1; AR.hoverTick = -1; clock.wake(); }
 }
 function archiveClick(x, y, a) {
+    if (a?.id === "ar-info-toggle") { toggleArchiveInfo(); return; }
     // the release that ends a double-click (archiveDoubleClick took it); never one long after
     if (AR.eatUp) { const t = AR.eatUp; AR.eatUp = 0; if (Date.now() - t < 1000) return; }
     AR.lastClick = null;
@@ -1987,13 +2056,13 @@ function archiveWheel(step) {
     // over the shelf switch under the array: from shelf to shelf
     const over = hits.at(AR.mouseX, AR.mouseY);
     if (over && /^ar-g(name|prev|next)$/.test(over.id)) { archiveShelf(step > 0 ? 1 : -1); return; }
-    if (AR.page === "tracks" && AR.mouseX >= infoX() - dp(20) && curAlbum()) {
+    if (!archiveInfoHidden && AR.page === "tracks" && AR.mouseX >= infoX() - dp(20) && curAlbum()) {
         const s = clamp(AR.listScroll - step * 3, 0, AR.listMax);
         if (s !== AR.listScroll) { AR.listScroll = s; AR.dirtyInfo = true; AR.rateHover = null; window.RepaintRect(infoX() - dp(20), 0, W - infoX() + dp(20), H); }
         return;
     }
     // the ARTIST page, when it is too short for all of it (artist.js)
-    if (AR.page === "artist" && AF.max > 0 && AR.mouseX >= infoX() - dp(20) && curAlbum()) { artPageScroll(AF.scroll - step * dp(60)); return; }
+    if (!archiveInfoHidden && AR.page === "artist" && AF.max > 0 && AR.mouseX >= infoX() - dp(20) && curAlbum()) { artPageScroll(AF.scroll - step * dp(60)); return; }
     if (AR.layout === "grid") gridWheel(step); else moveAlbum(step > 0 ? -1 : 1);
 }
 function archiveWheelH(step) { pickStop(); archiveShelf(step > 0 ? -1 : 1); }

@@ -112,3 +112,7 @@ const DT_SINGLE = 0x00000800 | 0x00000020 | 0x00000004;    // DT_NOPREFIX | DT_S
 const DT_CENTER_SINGLE = DT_SINGLE | 0x00000001;
 const DT_RIGHT_SINGLE = DT_SINGLE | 0x00000002;
 const DT_ELLIPSIS = 0x00008000;
+
+// volume (dB) <-> position 0..1 on a perceptual curve
+const vol2pos = db => clamp((Math.pow(10, db / 50) - 0.01) / 0.99, 0, 1);
+const pos2vol = p => p <= 0 ? -100 : 50 * Math.log10(0.99 * p + 0.01);

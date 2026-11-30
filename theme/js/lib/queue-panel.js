@@ -37,7 +37,10 @@ function drawQueueRow(gr, entry, i, x, y, w, row, floating) {
     text(gr, artist, 9.5, 400, C["text-muted"], x + dp(59), y + dp(20), w - dp(92), dp(17));
     if (floating) box(gr, x, y, w, row, C.accent);
     else {
-        text(gr, "×", 13, 500, hot ? C.fg : C["text-muted"], x + w - dp(21), y, dp(18), row);
+        const cx = x + w - dp(14), cy = y + row / 2, arm = dp(4);
+        const colour = hot ? C.fg : C["text-muted"];
+        gr.DrawLine(cx - arm, cy - arm, cx + arm, cy + arm, HAIR, colour);
+        gr.DrawLine(cx - arm, cy + arm, cx + arm, cy - arm, HAIR, colour);
         hline(gr, x, y + row - HAIR, w, C["line-faint"]);
     }
 }
@@ -50,7 +53,17 @@ function drawQueuePanel(gr) {
     const style = { ...QUEUE_TEXT, colour: C.fg, bg: C.bg };
     const close = dp(28), closeX = W - x - close, cy = dp(34);
     const titleW = label(gr, tr("QUEUE"), style, x, cy - Math.round(labelHeight(style) / 2));
-    label(gr, String(count), { ...style, colour: C.accent }, x + titleW + dp(12), cy - Math.round(labelHeight(style) / 2));
+    const countX = x + titleW + dp(12);
+    const countW = label(gr, String(count), { ...style, colour: C.accent }, countX, cy - Math.round(labelHeight(style) / 2));
+    const clearText = tr("EMPTY QUEUE");
+    const clearW = labelWidth(clearText, style) + dp(18), clearX = closeX - dp(8) - clearW;
+    if (clearX >= countX + countW + dp(10)) {
+        const clearHot = count && hover && hover.id === "queue-clear";
+        const colour = clearHot ? C.accent : count ? C.fg : C["text-muted"];
+        box(gr, clearX, cy - close / 2, clearW, close, clearHot ? C.accent : C["line-faint"]);
+        label(gr, clearText, { ...style, colour }, clearX + dp(9), cy - Math.round(labelHeight(style) / 2));
+        if (count) hits.add("queue-clear", clearX, cy - close / 2, clearW, close);
+    }
     const closeHot = hover && hover.id === "queue-close";
     box(gr, closeX, cy - close / 2, close, close, closeHot ? C.accent : C["line-faint"]);
     gr.DrawLine(closeX + dp(9), cy - dp(5), closeX + dp(19), cy + dp(5), HAIR, C.fg);
@@ -99,6 +112,13 @@ function stopQueueDrag() {
     if (!drag) return;
     QUEUE_PANEL.drag = null;
     window.ClearInterval(drag.timer);
+    window.Repaint();
+}
+
+function clearQueue() {
+    stopQueueDrag();
+    plman.FlushPlaybackQueue();
+    QUEUE_PANEL.first = 0;
     window.Repaint();
 }
 

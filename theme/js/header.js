@@ -1,4 +1,4 @@
-﻿"use strict";
+"use strict";
 // Header (all views, 73 dp): inverse plate with the live Möbius emblem, identity block, numbered navigation with a
 // sliding inverse plate, search field (→ a "Search" autoplaylist), clock, PREFERENCES (foobar2000's) and MENU (the main
 // menu, which the theme's layout has no menu bar for). Registration crosses in the corners, hairline at the bottom.
@@ -15,10 +15,6 @@ onMessage("online-source", v => { ONLINE_SRC = String(v); window.Repaint(); });
 onMessage("online-search-set", t => { if (STATE.view === "online") { setSearchText(t); window.Repaint(); } });
 const NAV = { archive: ["01", tr("ARCHIVE")], playlists: ["02", tr("PLAYLISTS")], lyrics: ["03", tr("LYRICS")], signal: ["04", tr("SIGNAL")], online: ["05", tr("ONLINE")], style: ["06", tr("STYLE")] };
 const ST = {
-    ident: { size: 18.5, weight: 700, track: -.02, fixed: true },   // the wordmark keeps its size at any text size
-    spread: { size: 7.5, weight: 500, track: .04, fixed: true },
-    term: { size: 13.4, weight: 400, track: -.01, fixed: true },
-    termB: { size: 13.4, weight: 700, track: 0, fixed: true },
     navNo: { size: 9, weight: 400, track: .08 },
     nav: { size: 11, weight: 400, track: .08 },
     search: { size: 9.5, weight: 500, track: .14 },
@@ -41,34 +37,29 @@ const plate = { x: Spring(0, 14), w: Spring(0, 14), placed: false };
 let navRects = {}, navKey = "";            // view -> [x, w]; the layout they were measured for
 const search = { on: false, timer: 0, caret: true };
 const SF = makeField("", { onChange: () => queueSearch() });   // the search field's text, caret and selection (lib/field.js)
-let emblemT = 0;
+let immersionTime = 0, headerHidden = false;
 
 // ------------------------------------------------------------------------------------------------ animation clock
-// the nav plate's springs repaint the navigation strip; the emblem has its own 30 fps timer while music plays and
-// repaints only the plate
+// The slow pulse invalidates only the Immersion button.
 const clock = Clock(dt => {
     const more = stepSpring(plate.x, dt) | stepSpring(plate.w, dt);
     window.RepaintRect(dp(340), 0, W - dp(340), dp(60));
     return more;
 });
-let emblemTimer = 0, emblemLast = 0;
+let emblemTimer = 0;
 function emblemRun() {
-    const on = fb.IsPlaying && !fb.IsPaused && !REDUCE_MOTION;
+    const on = !STATE.mini && !headerHidden && !REDUCE_MOTION;
     if (on && !emblemTimer) {
-        emblemLast = performance.now();
         emblemTimer = window.SetInterval(() => {
-            const now = performance.now();
-            emblemT += (now - emblemLast) / 1000;
-            emblemLast = now;
-            window.RepaintRect(dp(24), dp(14), dp(92), dp(44));
-        }, 33);
+            immersionTime = performance.now() / 1000;
+            const a = hits.get("immersion");
+            if (a) window.RepaintRect(a.x, a.y, a.w, a.h);
+        }, 120);
     } else if (!on && emblemTimer) { window.ClearInterval(emblemTimer); emblemTimer = 0; }
 }
-function on_playback_starting() { emblemRun(); }
-function on_playback_pause() { emblemRun(); }
-function on_playback_stop() { window.SetTimeout(emblemRun, 50); }
 emblemRun();
 onMessage("state", emblemRun);
+onMessage("turntable-fullscreen-state",on=>{ headerHidden=on; emblemRun(); });
 
 // clock: repaint once a second, on the second
 function tickClock() {
@@ -102,33 +93,23 @@ function on_paint(gr) {
     gr.FillSolidRect(0, 0, W, H, C.bg);
     regCross(gr, dp(8), dp(8));
     regCross(gr, W - dp(8 + 11), dp(8));
-    drawPlate(gr);
     const L = headerLayout();
-    if (L.ident) drawIdentity(gr);
+    drawImmersion(gr, L.ident);
     const navEnd = drawNav(gr, L);
     drawRight(gr, navEnd, L);
     hline(gr, dp(24), H - HAIR, W - dp(48));
     drawGrain(gr, 0, 0, W, H);
 }
 
-function drawPlate(gr) {
-    const x = dp(24), y = dp(14), w = dp(92), h = dp(44);
-    gr.FillSolidRect(x, y, w, h, C.fg);
-    gr.PushClip(x, y, w, h);
-    drawEmblem(gr, emblemT, x, y, w, h, dp(12.5), C.bg);
-    gr.PopClip();
-}
-
-function drawIdentity(gr) {
-    const x = dp(128), w = dp(152), top = dp(14);
-    label(gr, "AUDIO ARCHIVE", st(ST.ident, C.fg), x, top - dp(3));
-    // SIGNAL · LIBRARY · PLAYBACK spread across the measure
-    const parts = ["SIGNAL", "·", "LIBRARY", "·", "PLAYBACK"], sp = st(ST.spread, C["fg-soft"]);
-    const widths = parts.map(p => labelWidth(p, sp)), gap = (w - widths.reduce((a, b) => a + b, 0)) / (parts.length - 1);
-    let cx = x;
-    parts.forEach((p, i) => { label(gr, p, sp, cx, dp(33)); cx += widths[i] + gap; });
-    label(gr, "LISTENING", st(ST.term, C.fg), x, dp(42));
-    label(gr, "TERMINAL", st(ST.termB, C.fg), x + w, dp(42), 2);
+function drawImmersion(gr, wide) {
+    const x = dp(24), y = dp(12), w = dp(wide ? 256 : 100), h = dp(46);
+    const pulse = REDUCE_MOTION ? .5 : .5 - .5 * Math.cos(immersionTime * Math.PI / 2.6);
+    const fill = mix(C.fg, C.accent, hover?.id === "immersion" ? .28 : .055 + pulse * .13);
+    gr.FillSolidRect(x, y, w, h, fill);
+    if (wide) drawEmblem(gr, 0, x, y, dp(73), h, dp(10), C.bg);
+    const inset = wide ? dp(58) : 0;
+    gr.DrawText("IMMERSION", font(wide ? 20 : 12, 700), C.bg, x+inset, y, w-inset, h, DT_CENTER_SINGLE);
+    hits.add("immersion", x, y, w, h);
 }
 
 // On a narrow window the header gives way instead of overlapping: first the navigation drops its numbers (01 …), then
@@ -296,7 +277,8 @@ function on_mouse_lbtn_up(x, y) {
     if (SF.drag) { fieldUp(SF); return; }
     const a = hits.at(x, y);
     if (!a) { if (search.on) blurSearch(); return; }
-    if (a.id === "nav") send("view", a.data);
+    if (a.id === "immersion") send("immersion");
+    else if (a.id === "nav") send("view", a.data);
     else if (a.id === "menu") showMenu(a);
     else if (a.id === "prefs") fb.ShowPreferences();
     else if (a.id === "report") reportChipMenu(a);

@@ -102,6 +102,7 @@ function on_mouse_lbtn_up(x, y) {
         if (queueRowUp(x, y)) return;
         const a = hits.at(x, y);
         if (a && a.id === "queue-close") send("queue-open", false);
+        else if (a && a.id === "queue-clear") clearQueue();
         else if (a && a.id === "queue-remove") removeQueueRow(a.data);
         return;
     }

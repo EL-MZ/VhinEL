@@ -121,8 +121,7 @@ function playArtist(lib, from = null) {
 function playAlbumOf(al) {
     const pl = loadAlbum(al);
     if (pl < 0) return;
-    plman.ActivePlaylist = pl;
-    plman.ExecutePlaylistDefaultAction(pl, 0);
+    startArchivePlayback(pl, 0, true);
     AR.tracks.key = "";
 }
 // the covers of the artist's albums: asked for with the shelves' (requestVisibleThumbs) while some are not known yet
@@ -747,7 +746,7 @@ function drawArtistMap(gr, rec, x0, y0, cw, ch, album) {
 
 // the mouse over the file: hover marks (rows, nodes)
 function artistMouseMove(x, y, a) {
-    const page = x >= infoX() - dp(20);   // the album file's ARTIST page (else the artist file over the shelves)
+    const page = !archiveInfoHidden && x >= infoX() - dp(20);   // the album file's ARTIST page (else the artist file over the shelves)
     const hv = !page && a && ["art-rel", "art-node", "art-alb", "art-trk"].includes(a.id) ? { id: a.id, data: a.data } : null;
     if (JSON.stringify(hv) !== JSON.stringify(AF.hover)) { AF.hover = hv; AF.dirty = true; window.RepaintRect(0, 0, arrayW(), H); }
     const r = a && a.id === "art-rel" && page ? a.data : -1;

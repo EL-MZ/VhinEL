@@ -3,6 +3,12 @@
 Newest version first. Download any version from [Releases](https://github.com/ericzhang12111-cell/RhinE/releases).
 最新版本在最上面；各版本可在 Releases 页面下载。
 
+## VHINEL Immersion update
+
+- Open the listening room from **Immersion** or **Now Spinning**. Browse the rear racks, turn over a jacket, carry it to the deck, and cue the LP before lowering the needle.
+- Use the deck's seek bar, volume fader and track controls. Open **Album Details** to add tracks, then drag the **Queue** drawer open to reorder or remove them.
+- Switch between Front and Inclined camera views. The new default room uses a lagoon marble floor, natural walnut veneer racks, and a painted plaster wall. Pick each surface separately from **Finishes**.
+
 ## VHINEL suite update - 2026-11-28
 
 - Browse Array with individual sleeve colors, visible jacket edges, and click targets that follow the artwork as it flips. The previous crate stays available on the right.
