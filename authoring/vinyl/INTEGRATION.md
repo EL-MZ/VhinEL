@@ -1,14 +1,14 @@
 # VHINEL vinyl archive
 
-### Download the portable update
+### Install the current theme
 
-After downloading the repository, open `VHINEL-foobar-update.zip.001` in 7-Zip with all numbered parts in the same folder. Extract into the portable player's `foobar2000\profile` directory and allow the existing `themes` directory to merge. The separate `VHINEL-asset-pack.zip.001` set contains the authoring pack and opens the same way.
+Follow the [portable update instructions](../../README.md#update-a-portable-rhine-installation) to install the current scripts and renders from `theme/`. The separate `VHINEL-asset-pack.zip.001` set contains the original Blender authoring pack. Open the first part in 7-Zip with all numbered parts in the same folder.
 
 Open `vinyl-archive.blend` to continue editing. It opens on frame 42 with the record clear of the sleeve. Timeline markers locate inspection (1), partial extraction (23), release (42), approach (63), seating (82), stylus contact (134), and playback (149). The scene contains 123 objects and six packed print images. The 300 mm disc has independently editable 98 mm Side A and Side B labels, each with a 7.3 mm bore. The circular contact-shadow helper is hidden in the editing viewport.
 
 ## Runtime integration
 
-Array and Room read the vinyl manifest through `theme/js/lib/vinyl-assets.js`. Their shelf renderers retain selection, rails and perspective. `theme/js/vinyl.js` provides the shared pull, transfer, cue, album-art label and Now Spinning view. A centered turntable occupies the stage while the transport remains accessible. The arm follows album duration when the library can identify the album and uses track duration otherwise.
+Array and Room read the vinyl manifest through `theme/js/lib/vinyl-assets.js`. `theme/js/vinyl.js` provides the shared jacket, record transfer and album-art label. In Now Spinning, `theme/js/immersion.js` handles rack browsing and record cueing while `theme/js/spinning.js` handles the deck controls. The Front and Inclined cameras read their sprites and control geometry from `theme/assets/render/vinyl/room-deck/geometry.json`. The arm follows album duration when the library can identify the album and uses track duration otherwise.
 
 ## Placement and drawing
 
@@ -17,8 +17,8 @@ All PNG paths are relative to `vinyl.json`. Coordinates use the full family canv
 | Family | Consumer and draw order |
 | --- | --- |
 | Shelf and hero | Use the array in `archive.js` and the hero in `lib/album.js`, including the now-playing caller. Draw album art or the missing-art image, then the shell. A holdout creates the artwork aperture. Use sharp artwork and the clear shell for every vinyl album. Array and Room show the selected album title in a floating label. The exported array uses native pixels. Scale its axes, origin and crop together when placing it on the existing rails. |
-| Inspection | Use indices 00–59 through lift and turn. Interpolate the four cover corners while crossfading adjacent shells. The terminal frame contains the exposed rim. Map its art corners onto the extraction jacket's corners to establish the handoff. |
-| Pull and carry | Draw empty deck, spindle and parked arm, then jacket rear, disc, projected label, jacket front and artwork. Capture the pointer inside `pull.rimHit`. Project its displacement onto `pull.direction`, clamp the fraction, and preserve the original grab offset. The available travel is 282.5 mm. A missed drop reverses the path. |
+| Inspection | Use the spine and opening coordinates from the inspection poses during the lift, then the transfer jacket coordinates at rest. Map artwork to the full projected face. A sideways drag rotates the face, edges and exposed rim together. The back shows a scan or the printed track list. |
+| Pull and carry | Draw the empty deck, spindle and parked arm, then the record, projected label and jacket face. Capture the pointer inside `pull.rimHit` on the front. Project its displacement onto `pull.direction`, clamp the fraction, and preserve the original grab offset. The available travel is 282.5 mm. A missed drop reverses the path. |
 | Transfer | Use the 12 tilt samples. The first references the fully free disc and the last shares the seated PNG. Interpolate screen position from the actual release. Register adjacent surfaces using their projected disc axes before blending. Offset the hover shadow by its registered center and clip it to the platter. |
 | Playback | Draw the base, contact shadow, seated surface, rotating label, spindle and tonearm. Rotate the square label texture in its own plane before mapping it onto `labelQuad`. Angle advances clockwise by 360° per 3.6 seconds in the player, twice the reference period stored in the manifest. Pause holds the angle. The cue clip reaches `contact` at frame 52 of the exported arm timeline. The editable master reaches the same pose at scene frame 134. |
 | Room | The first finish uses the cream Room camera's six distance levels and its own selected sample. Choose the nearest depth by log ratio. Fit side, top and front with ADC, ABD and ABC as in `room.js`. The full selected shell, haze and terminal inspection fade are in the manifest. The existing Room plate can be reused. |
